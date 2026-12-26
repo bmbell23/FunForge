@@ -481,7 +481,46 @@
     // which would silently lose points when someone taps +5 +5 +5 quickly.
     $('p10').addEventListener('touchend', e => e.stopPropagation());
 
+    // ---- loading a game from a link ---------------------------------------
+    // #game=<base64url JSON>: {players: ["Ana", ...], hands: [[[points, done], ...], ...]}
+    // with each hand in player order and null for "not scored". Made by
+    // scripts/phase10_link.py. Always asks first, since it replaces the game here.
+    function fromLink(code) {
+        const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+        const g = JSON.parse(new TextDecoder().decode(bytes));
+        const s = blank();
+        g.players.forEach(n => s.players.push({ id: s.nextId++, name: String(n).trim().slice(0, 24) }));
+        s.hands = g.hands.map(h => {
+            const hand = {};
+            h.forEach((e, i) => {
+                if (!e) return;
+                if (!s.players[i] || !Number.isInteger(e[0]) || e[0] < 0 || e[0] > 9999) throw new Error('bad score');
+                hand[s.players[i].id] = { p: e[0], d: !!e[1] };
+            });
+            return hand;
+        });
+        if (!s.players.length) throw new Error('no players');
+        return s;
+    }
+    function checkLink() {
+        const m = location.hash.match(/^#game=(.+)$/);
+        if (!m) return;
+        history.replaceState(history.state, '', location.pathname);
+        let game;
+        try { game = fromLink(m[1]); } catch (e) {
+            ask('That game link is broken, so nothing was changed.', 'OK', () => {});
+            return;
+        }
+        ask('Load this game? ' + game.players.map(p => p.name + ' ' + sumOf(p.id, game.hands)).join(', ') +
+            (state.players.length ? '. It replaces the game on this device.' : ''), 'Load the game', () => {
+            state = game;
+            save(); render();
+        });
+    }
+    window.addEventListener('hashchange', checkLink);
+
     render();
+    checkLink();
 })();
 </script>
 {% endblock %}

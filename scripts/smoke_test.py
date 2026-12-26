@@ -12,7 +12,11 @@ screen locks.
 Exits non-zero on the first failure.
 """
 
+import json
+import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -1491,6 +1495,30 @@ def run(page, errors):
     assert rows.count() == 12 and total(1) == 0 and page.locator("#p10Winner").is_hidden(), \
         "New game did not keep the players and clear the scores"
     ok("Phase 10 finished: lowest score wins, and New game keeps the players")
+
+    # A game from a link: asks first, then replaces what's here.
+    game = tempfile.NamedTemporaryFile("w", suffix=".json")
+    json.dump({"players": ["Zoë", "Max"], "hands": [[[35, False], [0, True]], [[10, True], None]]}, game)
+    game.flush()
+    link = subprocess.run([sys.executable, str(Path(__file__).with_name("phase10_link.py")), game.name, BASE],
+                          capture_output=True, text=True, check=True).stdout.strip()
+    page.goto(link)
+    page.wait_for_selector("#p10Ask")
+    page.click("#p10AskNo")
+    assert rows.count() == 12, "cancelling a game link still replaced the game"
+    page.evaluate("h => { location.hash = h; }", link.split("#")[1])
+    page.wait_for_selector("#p10Ask")
+    assert "Zoë 45, Max 0" in page.inner_text("#p10AskText"), "the link's scores were misread"
+    page.click("#p10AskYes")
+    go("/games/phase-10/")
+    assert rows.count() == 2 and total(0) == 45 and page.inner_text("#p10Title") == "Hand 3", \
+        "a game link did not load"
+    page.goto(BASE + "/games/phase-10/#game=nonsense")
+    page.wait_for_selector("#p10Ask")
+    assert "broken" in page.inner_text("#p10AskText"), "a broken link was not reported"
+    page.click("#p10AskYes")
+    assert rows.count() == 2, "a broken link changed the game"
+    ok("a game link asks, loads the scores, and a broken one changes nothing")
 
     original_p10 = page.viewport_size
     for w, h in ((360, 740), (980, 790), (1366, 768)):
