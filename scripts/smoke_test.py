@@ -1496,6 +1496,40 @@ def run(page, errors):
         "New game did not keep the players and clear the scores"
     ok("Phase 10 finished: lowest score wins, and New game keeps the players")
 
+    # Two players on zero in one hand, then a backup link, then a removed player.
+    rows.nth(0).click()
+    page.click("#p10ZeroBtn")
+    page.click("#p10ZeroBtn")
+    page.click('[data-add="25"]')
+    page.locator("#p10Sheet [data-close]").click()
+    page.click("#p10SaveBtn")
+    page.click("#p10AskYes")
+    assert "Phase 1:" in rows.nth(0).inner_text(), "scoring zero moved the phase on"
+    rows.nth(2).click()
+    page.click('[data-add="10"]')
+    page.locator("#p10Sheet [data-close]").click()
+    page.click("#p10HistoryBtn")
+    page.click("#p10CopyBtn")
+    backup = page.input_value("#p10Link")
+    page.locator("#p10History [data-close]").click()
+    before = page.locator(".p10-list").inner_text()
+    page.evaluate("localStorage.removeItem('funforge_phase10')")
+    go("/games/phase-10/")
+    assert rows.count() == 0, "the game was not cleared"
+    page.evaluate("h => { location.hash = h; }", backup.split("#")[1])
+    page.click("#p10AskYes")
+    assert page.locator(".p10-list").inner_text() == before, "a backup link did not restore the same game"
+    ok("several players can score zero, and a backup link restores the whole game")
+
+    page.click("#p10PlayersBtn")
+    page.locator('[aria-label="Remove Player B"]').click()
+    page.click("#p10AskYes")
+    page.locator("#p10Players [data-close]").first.click()
+    go("/games/phase-10/")
+    assert rows.count() == 11 and [total(0), total(1)] == [0, 35], \
+        "removing a player changed someone else's score"
+    ok("removing a player leaves everyone else's points alone")
+
     # A game from a link: asks first, then replaces what's here.
     game = tempfile.NamedTemporaryFile("w", suffix=".json")
     json.dump({"players": ["Zoë", "Max"], "hands": [[[35, False], [0, True]], [[10, True], None]]}, game)
@@ -1505,7 +1539,7 @@ def run(page, errors):
     page.goto(link)
     page.wait_for_selector("#p10Ask")
     page.click("#p10AskNo")
-    assert rows.count() == 12, "cancelling a game link still replaced the game"
+    assert rows.count() == 11, "cancelling a game link still replaced the game"
     page.evaluate("h => { location.hash = h; }", link.split("#")[1])
     page.wait_for_selector("#p10Ask")
     assert "Zoë 45, Max 0" in page.inner_text("#p10AskText"), "the link's scores were misread"

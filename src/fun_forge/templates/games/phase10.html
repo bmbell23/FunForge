@@ -21,6 +21,7 @@
     </div>
     <div class="p10-stripes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
+    <div class="p10-winner" id="p10NoSave" hidden>⚠️ This browser isn't saving scores. Don't refresh or close this page.</div>
     <div class="p10-winner" id="p10Winner" hidden></div>
 
     <div class="p10-empty" id="p10Empty" hidden>
@@ -44,7 +45,10 @@
                 </div>
                 <button type="button" class="p10-x" data-close aria-label="Close">✖</button>
             </div>
-            <button type="button" class="p10-btn p10-out" id="p10OutBtn">🎉 Went out: 0 points, phase done</button>
+            <div class="p10-zeros">
+                <button type="button" class="p10-btn p10-out" id="p10OutBtn">🎉 Went out<small>0 points, phase done</small></button>
+                <button type="button" class="p10-btn" id="p10ZeroBtn">0 points<small>phase not changed</small></button>
+            </div>
             <button type="button" class="p10-btn p10-done" id="p10DoneBtn" aria-pressed="false"></button>
             <div class="p10-points">
                 <button type="button" class="p10-btn" id="p10UndoBtn">↩️ Undo</button>
@@ -90,6 +94,8 @@
                 <button type="button" class="p10-x" data-close aria-label="Close">✖</button>
             </div>
             <div class="p10-scroll"><table id="p10Table"></table></div>
+            <button type="button" class="p10-btn" id="p10CopyBtn">🔗 Copy a backup link</button>
+            <input id="p10Link" type="text" readonly hidden aria-label="Backup link">
             <button type="button" class="p10-btn" id="p10DropBtn">🗑️ Delete the last hand</button>
         </div>
     </div>
@@ -153,7 +159,8 @@
     let state = load();
 
     function save() {
-        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode */ }
+        try { localStorage.setItem(KEY, JSON.stringify(state)); $('p10NoSave').hidden = true; }
+        catch (e) { $('p10NoSave').hidden = false; }
     }
 
     // ---- sums -----------------------------------------------------------
@@ -239,8 +246,7 @@
         const missing = state.players.filter(p => !state.draft[p.id]).map(p => p.name);
         const commit = () => { state.hands.push(state.draft); state.draft = {}; save(); render(); };
         if (!missing.length) return commit();
-        ask('No score yet for ' + listNames(missing) + '. Count that as 0 points, phase not done?',
-            'Finish the hand', commit);
+        ask('Give 0 points to ' + listNames(missing) + '?', 'Yes, finish the hand', commit);
     }
 
     // ---- overlays and the Back button -----------------------------------
@@ -361,6 +367,8 @@
     $('p10NextBtn').addEventListener('click', goNext);
     // You can only go out after laying down your phase, so one tap records both.
     $('p10OutBtn').addEventListener('click', () => { setEntry(0, true); goNext(); });
+    // Any number of people can score zero, whether or not they went out.
+    $('p10ZeroBtn').addEventListener('click', () => { setEntry(0, doneNow()); goNext(); });
     $('p10Sheet').addEventListener('click', () => {
         if ($('p10Sheet').hidden && !$('p10History').hidden) drawHistory();
     });
@@ -459,7 +467,12 @@
         foot.append(el('th', '', 'Total'), ...state.players.map(p => el('td', '', sumOf(p.id, state.hands))));
         t.append(foot);
     }
-    $('p10HistoryBtn').addEventListener('click', () => { drawHistory(); show('p10History'); });
+    $('p10HistoryBtn').addEventListener('click', () => {
+        $('p10Link').hidden = true;
+        $('p10CopyBtn').textContent = '🔗 Copy a backup link';
+        drawHistory();
+        show('p10History');
+    });
     $('p10DropBtn').addEventListener('click', () => {
         ask('Delete hand ' + state.hands.length + ' for everyone?', 'Delete it', () => {
             state.hands.pop();
@@ -483,14 +496,35 @@
 
     // ---- loading a game from a link ---------------------------------------
     // #game=<base64url JSON>: {players: ["Ana", ...], hands: [[[points, done], ...], ...]}
-    // with each hand in player order and null for "not scored". Made by
+    // with each hand in player order and null for "not scored", plus an optional
+    // `draft` for the hand in progress. Made by "Copy a backup link" here or by
     // scripts/phase10_link.py. Always asks first, since it replaces the game here.
+    function toLink() {
+        const row = h => state.players.map(p => (h[p.id] ? [h[p.id].p, h[p.id].d] : null));
+        const g = { players: state.players.map(p => p.name), hands: state.hands.map(row), draft: row(state.draft) };
+        const bin = String.fromCharCode(...new TextEncoder().encode(JSON.stringify(g)));
+        return location.origin + location.pathname + '#game=' +
+            btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    $('p10CopyBtn').addEventListener('click', () => {
+        // navigator.clipboard needs https, which this server doesn't have. The box
+        // stays visible so the link can be copied by hand if this fails too.
+        const box = $('p10Link');
+        box.hidden = false;
+        box.value = toLink();
+        box.focus();
+        box.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch (e) { /* by hand, then */ }
+        $('p10CopyBtn').textContent = copied ? '✅ Copied! Paste it somewhere safe' : '👇 Copy this link';
+    });
+
     function fromLink(code) {
         const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
         const g = JSON.parse(new TextDecoder().decode(bytes));
         const s = blank();
         g.players.forEach(n => s.players.push({ id: s.nextId++, name: String(n).trim().slice(0, 24) }));
-        s.hands = g.hands.map(h => {
+        const read = h => {
             const hand = {};
             h.forEach((e, i) => {
                 if (!e) return;
@@ -498,7 +532,9 @@
                 hand[s.players[i].id] = { p: e[0], d: !!e[1] };
             });
             return hand;
-        });
+        };
+        s.hands = g.hands.map(read);
+        s.draft = read(g.draft || []);
         if (!s.players.length) throw new Error('no players');
         return s;
     }
@@ -511,7 +547,7 @@
             ask('That game link is broken, so nothing was changed.', 'OK', () => {});
             return;
         }
-        ask('Load this game? ' + game.players.map(p => p.name + ' ' + sumOf(p.id, game.hands)).join(', ') +
+        ask('Load this game? ' + game.players.map(p => p.name + ' ' + sumOf(p.id, [...game.hands, game.draft])).join(', ') +
             (state.players.length ? '. It replaces the game on this device.' : ''), 'Load the game', () => {
             state = game;
             save(); render();
