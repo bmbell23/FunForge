@@ -3176,7 +3176,10 @@ body:has(.game-shell) .header { display: none; }
 .game-card-family { background: linear-gradient(135deg, #EC407A 0%, #FF8A65 100%); }
 
 /* ============ PHASE 10 SCORE KEEPER ============ */
-.game-card-p10 { background: linear-gradient(135deg, #3949AB 0%, #F4511E 100%); }
+/* Colours off the game's own reference card. */
+.game-card-p10 {
+    background: linear-gradient(168deg, transparent 80%, #E3261B 80% 84%, #1583B0 84% 88%, #3F8F2F 88% 92%, #F9D01E 92% 96%, transparent 96%), #0B5E97;
+}
 
 .p10 {
     max-width: 1100px;
@@ -3191,7 +3194,7 @@ body:has(.game-shell) .header { display: none; }
     min-width: 0;
     min-height: 60px;
     padding: 6px 14px;
-    border: 3px solid #9FA8DA;
+    border: 3px solid #1583B0;
     border-radius: 16px;
     background: #fff;
     color: #222;
@@ -3199,7 +3202,7 @@ body:has(.game-shell) .header { display: none; }
     user-select: text;
 }
 .p10-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
-.p10-title { flex: 1 1 100%; font-size: 32px; color: #283593; }
+.p10-title { flex: 1 1 100%; font-size: 30px; color: #FBF6E4; }
 .p10-bar .p10-btn { flex: 1 1 0; padding: 8px; font-size: 18px; }
 
 .p10-btn {
@@ -3207,27 +3210,27 @@ body:has(.game-shell) .header { display: none; }
     padding: 10px 18px;
     border: 0;
     border-radius: 18px;
-    background: #E8EAF6;
-    color: #283593;
+    background: #DCEBF3;
+    color: #0B4F80;
     font-size: 22px;
     font-weight: bold;
 }
 .p10-btn:disabled { opacity: 0.4; }
 .p10-btn.p10-go { background: #2E7D32; color: #fff; font-size: 26px; min-height: 72px; }
-.p10-btn.p10-waiting { background: #5C6BC0; }
+.p10-btn.p10-waiting { background: #1583B0; }
 
 .p10-winner {
     margin-bottom: 12px;
     padding: 20px;
     border-radius: 20px;
-    background: #FFD54F;
+    background: #F9D01E;
     color: #4E342E;
     font-size: 30px;
     font-weight: bold;
     text-align: center;
     overflow-wrap: anywhere;
 }
-.p10-empty { padding: 15vh 16px; text-align: center; font-size: 32px; font-weight: bold; }
+.p10-empty { padding: 15vh 16px; text-align: center; font-size: 32px; font-weight: bold; color: #FBF6E4; }
 .p10-empty .p10-btn { margin-top: 24px; padding: 16px 36px; }
 
 .p10-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
@@ -3239,25 +3242,25 @@ body:has(.game-shell) .header { display: none; }
     min-height: 100px;
     padding: 10px 16px;
     border: 0;
-    border-left: 10px solid #9FA8DA;
+    border-left: 10px solid #1583B0;
     border-radius: 18px;
-    background: #fff;
+    background: #FBF6E4;
     color: #222;
     text-align: left;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
 }
-.p10-row.p10-scored { border-left-color: #2E7D32; background: #F1F8E9; }
+.p10-row.p10-scored { border-left-color: #2E7D32; background: #E3F1D3; }
 .p10-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .p10-name { font-size: 26px; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p10-phase { font-size: 17px; color: #444; }
-.p10-now { font-size: 17px; font-weight: bold; color: #3949AB; }
+.p10-now { font-size: 17px; font-weight: bold; color: #0B5E97; }
 .p10-scored .p10-now { color: #2E7D32; }
-.p10-total { font-size: 44px; font-weight: bold; color: #283593; }
+.p10-total { font-size: 44px; font-weight: bold; color: #0B4F80; }
 
 /* Stays in reach however many players there are. */
 .p10-foot { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
 .p10-foot .p10-btn { width: 100%; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
-.p10-foot .p10-btn:disabled { opacity: 1; background: #C5CAE9; color: #5C6BC0; }
+.p10-foot .p10-btn:disabled { opacity: 1; background: #DCEBF3; color: #1583B0; }
 
 body.p10-open { overflow: hidden; }
 .p10-over {
@@ -3280,12 +3283,12 @@ body.p10-open { overflow: hidden; }
     margin: auto;
     padding: 16px;
     border-radius: 24px;
-    background: #fff;
+    background: #FBF6E4;
 }
 .p10-wide { max-width: 1000px; min-width: 0; }
 .p10-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .p10-panel-head > div { min-width: 0; }
-.p10-sheet-name { font-size: 30px; font-weight: bold; color: #283593; overflow-wrap: anywhere; }
+.p10-sheet-name { font-size: 30px; font-weight: bold; color: #0B4F80; overflow-wrap: anywhere; }
 .p10-sheet-sub { font-size: 18px; color: #444; }
 .p10-x {
     flex: none;
@@ -3319,10 +3322,10 @@ body.p10-open { overflow: hidden; }
 .p10-pad button:active { transform: scale(0.96); }
 .p10-pad b { font-size: 32px; }
 .p10-pad span { font-size: 18px; }
-.p10-pad [data-add="5"] { background: #1565C0; }
-.p10-pad [data-add="10"] { background: #2E7D32; }
-.p10-pad [data-add="15"] { background: #C62828; }
-.p10-pad [data-add="25"] { background: #6A1B9A; }
+.p10-pad [data-add="5"] { background: #0F6F9C; }
+.p10-pad [data-add="10"] { background: #337A26; }
+.p10-pad [data-add="15"] { background: #D3221A; }
+.p10-pad [data-add="25"] { background: #F9D01E; color: #3A2E00; }
 
 .p10-prow, .p10-add { display: flex; gap: 8px; margin-bottom: 8px; }
 .p10-prow input, .p10-add input { flex: 1; }
@@ -3331,8 +3334,8 @@ body.p10-open { overflow: hidden; }
 .p10-scroll { overflow: auto; max-height: 60vh; }
 .p10-scroll table { border-collapse: collapse; font-size: 20px; }
 .p10-scroll th, .p10-scroll td { min-width: 84px; padding: 3px; text-align: center; border-bottom: 1px solid #ddd; }
-.p10-scroll tr > th:first-child { position: sticky; left: 0; background: #fff; }
-.p10-scroll td button { width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #E8EAF6; font-size: 20px; }
+.p10-scroll tr > th:first-child { position: sticky; left: 0; background: #FBF6E4; }
+.p10-scroll td button { width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #DCEBF3; font-size: 20px; }
 .p10-sum td { font-weight: bold; height: 52px; }
 
 @media (min-width: 700px) {
@@ -3347,4 +3350,44 @@ body.p10-open { overflow: hidden; }
 /* On a phone the app name pushed the lock onto a second row. */
 @media (max-width: 600px) {
     body:has(.p10) .app-title { display: none; }
+}
+
+body:has(.p10), body:has(.p10) .header { background: #0B5E97; }
+body:has(.p10) .app-title { color: #FBF6E4; }
+.p10-logo {
+    padding: 10px 0 14px;
+    color: #FBF6E4;
+    font-family: Futura, Jost, 'Century Gothic', Arial, sans-serif;
+    font-size: 46px;
+    font-weight: bold;
+    line-height: 1;
+}
+.p10-logo span { display: inline-block; border-bottom: 6px solid; transform: rotate(-6deg); }
+.p10-logo b { font-size: 1.35em; }
+.p10-bar .p10-logo { padding: 4px 12px 10px 4px; font-size: 36px; }
+.p10-bar .p10-logo span { border-bottom-width: 5px; }
+.p10-stripes { display: grid; gap: 3px; transform: skewY(-1.5deg); margin: 8px -12px 18px; }
+.p10-stripes i { height: 6px; background: #E3261B; }
+.p10-stripes i:nth-child(2) { background: #1E9ACB; }
+.p10-stripes i:nth-child(3) { background: #3F8F2F; }
+.p10-stripes i:nth-child(4) { background: #F9D01E; }
+.p10-panel.p10-card { background: #0B5E97; color: #FBF6E4; overflow: hidden; flex: none; }
+.p10-phases { padding-left: 1.7em; font-size: 23px; font-weight: bold; line-height: 1.5; }
+.p10-here {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 0 10px;
+    border-radius: 10px;
+    background: #F9D01E;
+    color: #3A2E00;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+}
+.p10-rules { padding-left: 1.1em; font-size: 18px; line-height: 1.4; }
+.p10-rules li { margin-bottom: 6px; }
+@media (max-width: 600px) {
+    .p10-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .p10-bar .p10-logo { grid-column: span 2; }
+    .p10-title { grid-column: span 2; text-align: right; font-size: 28px; }
+    .p10-bar .p10-btn { padding: 6px 2px; font-size: 16px; }
 }

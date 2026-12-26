@@ -1461,6 +1461,13 @@ def run(page, errors):
     assert page.inner_text("#p10Title") == "Hand 2", "the hand did not finish"
     phases = [rows.nth(i).locator(".p10-phase").inner_text().split(":")[0] for i in range(3)]
     assert phases == ["Phase 1", "Phase 2", "Phase 2"], f"phases after hand 1: {phases}"
+    page.click("#p10RulesBtn")
+    lines = page.locator("#p10Phases li")
+    assert lines.count() == 10, f"the rules card lists {lines.count()} phases"
+    assert "Player A" in lines.nth(0).inner_text() and "Player B, Player C" in lines.nth(1).inner_text(), \
+        "the rules card has players on the wrong phase"
+    page.locator("#p10Rules [data-close]").first.click()
+    ok("the rules card lists all ten phases and who is on each")
     page.click("#p10HistoryBtn")
     page.locator("#p10Table td button").nth(0).click()
     page.fill("#p10Points", "35")

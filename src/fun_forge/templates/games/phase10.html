@@ -12,11 +12,14 @@
 {% block content %}
 <div class="p10" id="p10">
     <div class="p10-bar">
+        <div class="p10-logo" aria-label="Phase 10"><span>Phase<b>10</b></span></div>
         <h2 class="p10-title" id="p10Title">Phase 10</h2>
+        <button type="button" class="p10-btn" id="p10RulesBtn">📜 Rules</button>
         <button type="button" class="p10-btn" id="p10PlayersBtn">👥 Players</button>
         <button type="button" class="p10-btn" id="p10HistoryBtn">📋 Hands</button>
         <button type="button" class="p10-btn" id="p10NewBtn">🔄 New game</button>
     </div>
+    <div class="p10-stripes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
     <div class="p10-winner" id="p10Winner" hidden></div>
 
@@ -91,6 +94,28 @@
         </div>
     </div>
 
+    {# The reference card out of the box, plus who is on each phase right now #}
+    <div class="p10-over" id="p10Rules" hidden>
+        <div class="p10-panel p10-card" role="dialog" aria-modal="true" aria-label="Phase 10 rules">
+            <div class="p10-panel-head">
+                <div class="p10-logo" aria-label="Phase 10"><span>Phase<b>10</b></span></div>
+                <button type="button" class="p10-x" data-close aria-label="Close">✖</button>
+            </div>
+            <ol class="p10-phases" id="p10Phases"></ol>
+            <div class="p10-stripes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <ul class="p10-rules">
+                <li><b>Set:</b> cards with the same number. <b>Run:</b> numbers in order, any colors.</li>
+                <li><b>Each turn:</b> draw one card, lay down your phase if you have it, then discard one.</li>
+                <li><b>After your phase is down,</b> add your extra cards to any phase on the table.</li>
+                <li><b>Wild</b> stands in for any number or color. <b>Skip</b> makes a player miss a turn.</li>
+                <li><b>The hand ends</b> when someone runs out of cards. Everyone else scores what they still hold: 1 to 9 are 5 points, 10 to 12 are 10, a Skip is 15 and a Wild is 25.</li>
+                <li><b>Didn't finish your phase?</b> Try the same one again next hand.</li>
+                <li><b>To win,</b> finish Phase 10. If several do it on the same hand, the fewest points wins.</li>
+            </ul>
+            <button type="button" class="p10-btn" data-close>Back to the scores</button>
+        </div>
+    </div>
+
     <div class="p10-over p10-ask" id="p10Ask" hidden>
         <div class="p10-panel" role="alertdialog" aria-modal="true" aria-labelledby="p10AskText">
             <p id="p10AskText"></p>
@@ -108,7 +133,7 @@
     const PHASES = [
         '2 sets of 3', '1 set of 3 + 1 run of 4', '1 set of 4 + 1 run of 4',
         '1 run of 7', '1 run of 8', '1 run of 9', '2 sets of 4',
-        '7 cards of one color', '1 set of 5 + 1 set of 2', '1 set of 5 + 1 set of 3',
+        '7 cards of 1 color', '1 set of 5 + 1 set of 2', '1 set of 5 + 1 set of 3',
     ];
     const $ = id => document.getElementById(id);
 
@@ -163,7 +188,7 @@
         const handNo = state.hands.length + 1;
         const table = standings();
 
-        $('p10Title').textContent = !some ? 'Phase 10' : over ? 'Game over' : 'Hand ' + handNo;
+        $('p10Title').textContent = !some ? 'New game' : over ? 'Game over' : 'Hand ' + handNo;
         $('p10Empty').hidden = some;
         $('p10Foot').hidden = !some || over;
         $('p10HistoryBtn').disabled = !state.hands.length;
@@ -396,6 +421,17 @@
         // Keep the keyboard up, so eight names is just type, Enter, type, Enter.
         box.focus();
         box.scrollIntoView({ block: 'nearest' });
+    });
+
+    // ---- rules card -----------------------------------------------------
+    $('p10RulesBtn').addEventListener('click', () => {
+        $('p10Phases').replaceChildren(...PHASES.map((text, i) => {
+            const li = el('li', '', text);
+            const here = state.players.filter(p => doneIn(p.id, state.hands) === i).map(p => p.name);
+            if (here.length) li.append(el('span', 'p10-here', here.join(', ')));
+            return li;
+        }));
+        show('p10Rules');
     });
 
     // ---- every hand -----------------------------------------------------
