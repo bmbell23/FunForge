@@ -74,6 +74,7 @@
                 <div class="p10-sheet-name">Players</div>
                 <button type="button" class="p10-x" data-close aria-label="Close">✖</button>
             </div>
+            <div class="p10-sheet-sub" id="p10PhaseTip">Phase wrong? Tap − or + until it's right. Points don't change.</div>
             <div id="p10PlayerRows"></div>
             <form class="p10-add" id="p10AddForm">
                 <input id="p10AddName" type="text" maxlength="24" autocomplete="off"
@@ -245,8 +246,12 @@
     function finishHand() {
         const missing = state.players.filter(p => !state.draft[p.id]).map(p => p.name);
         const commit = () => { state.hands.push(state.draft); state.draft = {}; save(); render(); };
-        if (!missing.length) return commit();
-        ask('Give 0 points to ' + listNames(missing) + '?', 'Yes, finish the hand', commit);
+        // Somebody nearly always lays down a phase, so none ticked is probably a miss.
+        const noPhase = !state.players.some(p => state.draft[p.id] && state.draft[p.id].d);
+        if (!missing.length && !noPhase) return commit();
+        ask([missing.length ? 'Give 0 points to ' + listNames(missing) + '?' : '',
+            noPhase ? 'Nobody is marked as finishing their phase this hand. Is that right?' : ''].join(' ').trim(),
+            'Yes, finish the hand', commit);
     }
 
     // ---- overlays and the Back button -----------------------------------
@@ -373,6 +378,38 @@
         if ($('p10Sheet').hidden && !$('p10History').hidden) drawHistory();
     });
 
+    // Put a player on the right phase without hunting through old hands. The ticks
+    // stay the only record: + ticks their lowest unticked hand, which is the
+    // likeliest one, and - unticks their highest. Points are never touched.
+    function movePhase(id, up) {
+        const pick = state.hands.filter(h => !!(h[id] && h[id].d) !== up)
+            .sort((a, b) => ((a[id] ? a[id].p : 0) - (b[id] ? b[id].p : 0)) * (up ? 1 : -1))[0];
+        if (!pick) return;
+        pick[id] = { p: pick[id] ? pick[id].p : 0, d: up };
+        save(); render();
+    }
+    function phaseStepper(p) {
+        const box = el('div', 'p10-step');
+        const minus = el('button', 'p10-x', '−');
+        const label = el('span');
+        const plus = el('button', 'p10-x', '+');
+        const draw = () => {
+            const done = doneIn(p.id, state.hands);
+            label.textContent = done === 10 ? 'Finished Phase 10' : 'Phase ' + (done + 1);
+            minus.disabled = done === 0;
+            // One phase per hand at most, and Phase 10 is finished by scoring it.
+            plus.disabled = done >= Math.min(9, state.hands.length);
+        };
+        [[minus, false, 'back'], [plus, true, 'up']].forEach(([b, up, word]) => {
+            b.type = 'button';
+            b.setAttribute('aria-label', 'Move ' + p.name + ' ' + word + ' a phase');
+            b.addEventListener('click', () => { movePhase(p.id, up); draw(); });
+        });
+        draw();
+        box.append(minus, label, plus);
+        return box;
+    }
+
     // ---- players --------------------------------------------------------
     function drawPlayers() {
         const box = $('p10PlayerRows');
@@ -414,9 +451,16 @@
             });
             row.append(up, name, del);
             box.append(row);
+            if (state.hands.length) box.append(phaseStepper(p));
         });
+        $('p10PhaseTip').hidden = !state.hands.length;
     }
-    function openPlayers() { drawPlayers(); show('p10Players'); $('p10AddName').focus(); }
+    function openPlayers() {
+        drawPlayers();
+        show('p10Players');
+        // Straight to typing names, but only when there's nobody to look at yet.
+        if (!state.players.length) $('p10AddName').focus();
+    }
     $('p10PlayersBtn').addEventListener('click', openPlayers);
     $('p10StartBtn').addEventListener('click', openPlayers);
     $('p10AddForm').addEventListener('submit', e => {

@@ -1496,6 +1496,27 @@ def run(page, errors):
         "New game did not keep the players and clear the scores"
     ok("Phase 10 finished: lowest score wins, and New game keeps the players")
 
+    # Setting the phase directly, for a game where nobody was ticking them.
+    page.evaluate("""() => {
+        const s = JSON.parse(localStorage.getItem('funforge_phase10'));
+        [80, 15, 60].forEach(p => s.hands.push({ [s.players[0].id]: { p, d: false } }));
+        localStorage.setItem('funforge_phase10', JSON.stringify(s));
+    }""")
+    go("/games/phase-10/")
+    page.click("#p10PlayersBtn")
+    up, back = page.get_by_label("Move Player A up a phase"), page.get_by_label("Move Player A back a phase")
+    for _ in range(3):
+        up.tap()
+    assert up.is_disabled(), "a player got past one phase per hand"
+    back.tap()
+    page.locator("#p10Players [data-close]").first.click()
+    go("/games/phase-10/")
+    assert "Phase 3:" in rows.nth(0).inner_text() and total(0) == 155, \
+        "fixing a phase went wrong or changed the points: " + rows.nth(0).inner_text()
+    page.click("#p10NewBtn")
+    page.click("#p10AskYes")
+    ok("a player's phase can be set with - and +, and their points don't move")
+
     # Two players on zero in one hand, then a backup link, then a removed player.
     rows.nth(0).click()
     page.click("#p10ZeroBtn")
@@ -1503,6 +1524,7 @@ def run(page, errors):
     page.click('[data-add="25"]')
     page.locator("#p10Sheet [data-close]").click()
     page.click("#p10SaveBtn")
+    assert "Nobody is marked" in page.inner_text("#p10AskText"), "a hand with no phases ticked went unquestioned"
     page.click("#p10AskYes")
     assert "Phase 1:" in rows.nth(0).inner_text(), "scoring zero moved the phase on"
     rows.nth(2).click()

@@ -3395,3 +3395,6 @@ body:has(.p10) .app-title { color: #FBF6E4; }
 .p10-zeros .p10-btn { flex: 1; padding: 6px; }
 .p10-zeros small { display: block; font-size: 15px; font-weight: normal; }
 #p10Link { font-size: 16px; }
+.p10-step { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 18px; }
+.p10-step span { min-width: 120px; text-align: center; font-size: 22px; font-weight: bold; color: #0B4F80; }
+.p10-step .p10-x { background: #DCEBF3; color: #0B4F80; font-size: 32px; font-weight: bold; }
