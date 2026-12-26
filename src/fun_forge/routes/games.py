@@ -215,6 +215,17 @@ async def animals(request: Request):
     )
 
 
+@router.get("/phase-10/", response_class=HTMLResponse)
+async def phase_10(request: Request):
+    """Score keeper for the Phase 10 card game: any number of players. A table
+    tool for the grown-ups, so it has no locked exit. Scores stay on the device."""
+    return templates.TemplateResponse(
+        request,
+        "games/phase10.html",
+        {"title": "Phase 10 Scores"},
+    )
+
+
 @router.get("/photos/", response_class=HTMLResponse)
 async def family_photos_admin(request: Request):
     """Parent screen: tick which cached photos may appear in a game.

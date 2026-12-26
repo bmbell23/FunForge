@@ -1,0 +1,451 @@
+{% extends "base.html" %}
+
+{% block header_nav %}
+<a href="/games/" class="back-button">⬅️ Games</a>
+{% endblock %}
+
+{# A score pad for the real card game, for the grown-ups' table. It is not a kid
+   game, so it skips games/_shell.html: no locked exit, and scores are the point.
+
+   Totals and phases are never stored. They are always added up from the hands,
+   so correcting an old hand fixes everything after it. Saved on this device. #}
+{% block content %}
+<div class="p10" id="p10">
+    <div class="p10-bar">
+        <h2 class="p10-title" id="p10Title">Phase 10</h2>
+        <button type="button" class="p10-btn" id="p10PlayersBtn">👥 Players</button>
+        <button type="button" class="p10-btn" id="p10HistoryBtn">📋 Hands</button>
+        <button type="button" class="p10-btn" id="p10NewBtn">🔄 New game</button>
+    </div>
+
+    <div class="p10-winner" id="p10Winner" hidden></div>
+
+    <div class="p10-empty" id="p10Empty" hidden>
+        <p>Who's playing?</p>
+        <button type="button" class="p10-btn p10-go" id="p10StartBtn">➕ Add players</button>
+    </div>
+
+    <div class="p10-list" id="p10List"></div>
+
+    <div class="p10-foot" id="p10Foot">
+        <button type="button" class="p10-btn p10-go" id="p10SaveBtn"></button>
+    </div>
+
+    {# One player's score for one hand #}
+    <div class="p10-over" id="p10Sheet" hidden>
+        <div class="p10-panel" role="dialog" aria-modal="true" aria-labelledby="p10SheetName">
+            <div class="p10-panel-head">
+                <div>
+                    <div class="p10-sheet-name" id="p10SheetName"></div>
+                    <div class="p10-sheet-sub" id="p10SheetSub"></div>
+                </div>
+                <button type="button" class="p10-x" data-close aria-label="Close">✖</button>
+            </div>
+            <button type="button" class="p10-btn p10-out" id="p10OutBtn">🎉 Went out: 0 points, phase done</button>
+            <button type="button" class="p10-btn p10-done" id="p10DoneBtn" aria-pressed="false"></button>
+            <div class="p10-points">
+                <button type="button" class="p10-btn" id="p10UndoBtn">↩️ Undo</button>
+                <input id="p10Points" type="text" inputmode="numeric" maxlength="4" autocomplete="off"
+                       placeholder="0" aria-label="Points this hand">
+                <button type="button" class="p10-btn" id="p10ClearBtn">Clear</button>
+            </div>
+            <div class="p10-warn" id="p10Warn"></div>
+            <div class="p10-hint">Tap once for each card left in their hand</div>
+            <div class="p10-pad">
+                <button type="button" data-add="5"><b>+5</b><span>1 to 9</span></button>
+                <button type="button" data-add="10"><b>+10</b><span>10 to 12</span></button>
+                <button type="button" data-add="15"><b>+15</b><span>Skip</span></button>
+                <button type="button" data-add="25"><b>+25</b><span>Wild</span></button>
+            </div>
+            <button type="button" class="p10-btn p10-go" id="p10NextBtn"></button>
+        </div>
+    </div>
+
+    <div class="p10-over" id="p10Players" hidden>
+        <div class="p10-panel" role="dialog" aria-modal="true" aria-label="Players">
+            <div class="p10-panel-head">
+                <div class="p10-sheet-name">Players</div>
+                <button type="button" class="p10-x" data-close aria-label="Close">✖</button>
+            </div>
+            <div id="p10PlayerRows"></div>
+            <form class="p10-add" id="p10AddForm">
+                <input id="p10AddName" type="text" maxlength="24" autocomplete="off"
+                       autocapitalize="words" enterkeyhint="done" placeholder="Name" aria-label="New player's name">
+                <button type="submit" class="p10-btn p10-go">➕ Add</button>
+            </form>
+            <button type="button" class="p10-btn" data-close>Done</button>
+        </div>
+    </div>
+
+    <div class="p10-over" id="p10History" hidden>
+        <div class="p10-panel p10-wide" role="dialog" aria-modal="true" aria-label="Every hand">
+            <div class="p10-panel-head">
+                <div>
+                    <div class="p10-sheet-name">Every hand</div>
+                    <div class="p10-sheet-sub">Tap a score to fix it. ✓ means they finished their phase.</div>
+                </div>
+                <button type="button" class="p10-x" data-close aria-label="Close">✖</button>
+            </div>
+            <div class="p10-scroll"><table id="p10Table"></table></div>
+            <button type="button" class="p10-btn" id="p10DropBtn">🗑️ Delete the last hand</button>
+        </div>
+    </div>
+
+    <div class="p10-over p10-ask" id="p10Ask" hidden>
+        <div class="p10-panel" role="alertdialog" aria-modal="true" aria-labelledby="p10AskText">
+            <p id="p10AskText"></p>
+            <button type="button" class="p10-btn p10-go" id="p10AskYes"></button>
+            <button type="button" class="p10-btn" id="p10AskNo">Cancel</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const KEY = 'funforge_phase10';
+    const PHASES = [
+        '2 sets of 3', '1 set of 3 + 1 run of 4', '1 set of 4 + 1 run of 4',
+        '1 run of 7', '1 run of 8', '1 run of 9', '2 sets of 4',
+        '7 cards of one color', '1 set of 5 + 1 set of 2', '1 set of 5 + 1 set of 3',
+    ];
+    const $ = id => document.getElementById(id);
+
+    // ---- state ----------------------------------------------------------
+    // players: [{id, name}] in table order
+    // hands:   finished hands, each {playerId: {p: points, d: finished phase}}
+    // draft:   the hand being scored now, same shape
+    function blank() { return { players: [], hands: [], draft: {}, nextId: 1 }; }
+
+    function load() {
+        try {
+            const s = JSON.parse(localStorage.getItem(KEY));
+            if (s && Array.isArray(s.players) && Array.isArray(s.hands) && s.draft && s.nextId) return s;
+        } catch (e) { /* unreadable: start clean */ }
+        return blank();
+    }
+    let state = load();
+
+    function save() {
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode */ }
+    }
+
+    // ---- sums -----------------------------------------------------------
+    const doneIn = (id, hands) => Math.min(10, hands.filter(h => h[id] && h[id].d).length);
+    const sumOf = (id, hands) => hands.reduce((t, h) => t + (h[id] ? h[id].p : 0), 0);
+    const handOf = i => (i === state.hands.length ? state.draft : state.hands[i]);
+    const isOver = () => state.players.some(p => doneIn(p.id, state.hands) === 10);
+
+    // Furthest phase first, then fewest points. Equal players share a place.
+    function standings() {
+        const rows = state.players.map(p => ({
+            id: p.id, name: p.name, done: doneIn(p.id, state.hands), total: sumOf(p.id, state.hands),
+        }));
+        const better = (a, b) => b.done - a.done || a.total - b.total;
+        rows.forEach(r => { r.place = 1 + rows.filter(o => better(o, r) < 0).length; });
+        return rows.sort(better);
+    }
+
+    function el(tag, cls, text) {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+    }
+    const listNames = names => names.length < 2 ? names.join('')
+        : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+
+    // ---- main screen ----------------------------------------------------
+    function render() {
+        const over = isOver();
+        const some = state.players.length > 0;
+        const handNo = state.hands.length + 1;
+        const table = standings();
+
+        $('p10Title').textContent = !some ? 'Phase 10' : over ? 'Game over' : 'Hand ' + handNo;
+        $('p10Empty').hidden = some;
+        $('p10Foot').hidden = !some || over;
+        $('p10HistoryBtn').disabled = !state.hands.length;
+        $('p10NewBtn').disabled = !state.hands.length && !Object.keys(state.draft).length;
+
+        const win = $('p10Winner');
+        win.hidden = !over;
+        if (over) {
+            const top = table.filter(r => r.place === 1);
+            win.textContent = '🏆 ' + listNames(top.map(r => r.name)) +
+                (top.length > 1 ? ' tie' : ' wins') + ' with ' + top[0].total + ' points!';
+        }
+
+        const list = $('p10List');
+        list.replaceChildren();
+        state.players.forEach(p => {
+            const r = table.find(t => t.id === p.id);
+            const now = state.draft[p.id];
+            const row = el('button', 'p10-row');
+            row.type = 'button';
+            row.dataset.id = p.id;
+            row.disabled = over;
+            if (now) row.classList.add('p10-scored');
+
+            const who = el('span', 'p10-who');
+            who.append(el('span', 'p10-name', (state.hands.length && r.place === 1 ? '👑 ' : '') + p.name));
+            who.append(el('span', 'p10-phase', r.done === 10 ? 'Finished Phase 10'
+                : 'Phase ' + (r.done + 1) + ': ' + PHASES[r.done]));
+            if (!over) {
+                who.append(el('span', 'p10-now', now
+                    ? '+' + now.p + ' this hand' + (now.d ? ', phase done ✅' : '') : 'Tap to score'));
+            }
+            const total = el('span', 'p10-total', r.total + (now ? now.p : 0));
+            total.setAttribute('aria-label', total.textContent + ' points');
+            row.append(who, total);
+            row.addEventListener('click', () => openSheet(p.id, state.hands.length));
+            list.append(row);
+        });
+
+        const left = state.players.filter(p => !state.draft[p.id]).length;
+        $('p10SaveBtn').textContent = left ? 'Finish hand ' + handNo + ' (' + left + ' left to score)'
+            : '✅ Finish hand ' + handNo;
+        $('p10SaveBtn').disabled = left === state.players.length;
+        $('p10SaveBtn').classList.toggle('p10-waiting', left > 0);
+    }
+
+    function finishHand() {
+        const missing = state.players.filter(p => !state.draft[p.id]).map(p => p.name);
+        const commit = () => { state.hands.push(state.draft); state.draft = {}; save(); render(); };
+        if (!missing.length) return commit();
+        ask('No score yet for ' + listNames(missing) + '. Count that as 0 points, phase not done?',
+            'Finish the hand', commit);
+    }
+
+    // ---- overlays and the Back button -----------------------------------
+    // Back closes whatever is open instead of leaving. One spare history entry
+    // does it: the first overlay pushes it, and Back with nothing open goes on out.
+    let trapped = !!(history.state && history.state.p10);
+    function show(id) {
+        if (!trapped) { history.pushState({ p10: true }, ''); trapped = true; }
+        $(id).hidden = false;
+        document.body.classList.add('p10-open');
+    }
+    function hide(id) {
+        $(id).hidden = true;
+        if (!document.querySelector('.p10-over:not([hidden])')) document.body.classList.remove('p10-open');
+    }
+    window.addEventListener('popstate', () => {
+        trapped = !!(history.state && history.state.p10);
+        if (trapped) return;
+        const open = [...document.querySelectorAll('.p10-over:not([hidden])')];
+        if (!open.length) { history.back(); return; }
+        open.forEach(o => hide(o.id));
+        render();
+    });
+    document.querySelectorAll('.p10-over').forEach(o => o.addEventListener('click', e => {
+        if (e.target === o || e.target.closest('[data-close]')) { hide(o.id); render(); }
+    }));
+
+    let onYes = null;
+    function ask(text, yes, fn) {
+        $('p10AskText').textContent = text;
+        $('p10AskYes').textContent = yes;
+        onYes = fn;
+        show('p10Ask');
+    }
+    $('p10AskYes').addEventListener('click', () => { hide('p10Ask'); onYes(); });
+    $('p10AskNo').addEventListener('click', () => hide('p10Ask'));
+
+    // ---- scoring one player ---------------------------------------------
+    let cur = null;      // {id, hand}
+    let taps = [];       // earlier point values, for Undo
+
+    function openSheet(id, hand) {
+        cur = { id, hand };
+        taps = [];
+        drawSheet();
+        show('p10Sheet');
+    }
+    const entry = () => handOf(cur.hand)[cur.id];
+
+    function nextUnscored() {
+        if (cur.hand !== state.hands.length) return null;
+        const n = state.players.length;
+        const at = state.players.findIndex(p => p.id === cur.id);
+        for (let i = 1; i < n; i++) {
+            const p = state.players[(at + i) % n];
+            if (!state.draft[p.id]) return p;
+        }
+        return null;
+    }
+
+    function drawSheet() {
+        const e = entry();
+        const done = doneIn(cur.id, state.hands.slice(0, cur.hand));
+        $('p10SheetName').textContent = state.players.find(p => p.id === cur.id).name;
+        $('p10SheetSub').textContent = 'Hand ' + (cur.hand + 1) + ' · ' + (done === 10 ? 'All phases finished'
+            : 'Phase ' + (done + 1) + ': ' + PHASES[done]);
+        const on = !!(e && e.d);
+        $('p10DoneBtn').hidden = done === 10;
+        $('p10DoneBtn').setAttribute('aria-pressed', on);
+        $('p10DoneBtn').textContent = (on ? '✅ Finished Phase ' : '⬜ Finished Phase ') + (done + 1);
+        const box = $('p10Points');
+        if (document.activeElement !== box) box.value = e ? e.p : '';
+        $('p10UndoBtn').disabled = !taps.length;
+        $('p10Warn').textContent = e && e.p % 5 ? 'Phase 10 scores normally end in 0 or 5.' : '';
+        const next = nextUnscored();
+        $('p10NextBtn').textContent = next ? 'Next: ' + next.name + ' ▶' : 'Done';
+    }
+
+    function setEntry(points, done) {
+        const h = handOf(cur.hand);
+        if (points === null && !done) delete h[cur.id];
+        else h[cur.id] = { p: points || 0, d: !!done };
+        save();
+        drawSheet();
+    }
+    const pointsNow = () => (entry() ? entry().p : null);
+    const doneNow = () => !!(entry() && entry().d);
+
+    document.querySelectorAll('.p10-pad [data-add]').forEach(b => b.addEventListener('click', () => {
+        $('p10Points').blur();
+        taps.push(pointsNow());
+        setEntry(Math.min(9999, (pointsNow() || 0) + Number(b.dataset.add)), doneNow());
+    }));
+    $('p10UndoBtn').addEventListener('click', () => { $('p10Points').blur(); setEntry(taps.pop(), doneNow()); });
+    $('p10ClearBtn').addEventListener('click', () => {
+        $('p10Points').blur();
+        taps = [];
+        setEntry(null, false);
+    });
+    $('p10DoneBtn').addEventListener('click', () => setEntry(pointsNow(), !doneNow()));
+    $('p10Points').addEventListener('input', () => {
+        const box = $('p10Points');
+        box.value = box.value.replace(/\D/g, '');
+        taps = [];
+        setEntry(box.value === '' ? null : Number(box.value), doneNow());
+    });
+    $('p10Points').addEventListener('focus', () => $('p10Points').select());
+    $('p10Points').addEventListener('keydown', e => { if (e.key === 'Enter') goNext(); });
+
+    function goNext() {
+        $('p10Points').blur();
+        const next = nextUnscored();
+        if (next) { openSheet(next.id, cur.hand); return; }
+        hide('p10Sheet');
+        render();
+        if (!$('p10History').hidden) drawHistory();
+    }
+    $('p10NextBtn').addEventListener('click', goNext);
+    // You can only go out after laying down your phase, so one tap records both.
+    $('p10OutBtn').addEventListener('click', () => { setEntry(0, true); goNext(); });
+    $('p10Sheet').addEventListener('click', () => {
+        if ($('p10Sheet').hidden && !$('p10History').hidden) drawHistory();
+    });
+
+    // ---- players --------------------------------------------------------
+    function drawPlayers() {
+        const box = $('p10PlayerRows');
+        box.replaceChildren();
+        state.players.forEach((p, i) => {
+            const row = el('div', 'p10-prow');
+            const up = el('button', 'p10-x', '⬆️');
+            up.type = 'button';
+            up.disabled = i === 0;
+            up.setAttribute('aria-label', 'Move ' + p.name + ' up');
+            up.addEventListener('click', () => {
+                state.players.splice(i - 1, 0, state.players.splice(i, 1)[0]);
+                save(); drawPlayers(); render();
+            });
+            const name = el('input');
+            name.type = 'text';
+            name.maxLength = 24;
+            name.value = p.name;
+            name.autocomplete = 'off';
+            name.setAttribute('aria-label', 'Name');
+            name.addEventListener('change', () => {
+                p.name = name.value.trim() || p.name;
+                name.value = p.name;
+                save(); render();
+            });
+            const del = el('button', 'p10-x', '🗑️');
+            del.type = 'button';
+            del.setAttribute('aria-label', 'Remove ' + p.name);
+            del.addEventListener('click', () => {
+                const go = () => {
+                    state.players = state.players.filter(q => q.id !== p.id);
+                    [...state.hands, state.draft].forEach(h => delete h[p.id]);
+                    if (!state.players.length) { state.hands = []; state.draft = {}; }
+                    save(); drawPlayers(); render();
+                };
+                if ([...state.hands, state.draft].some(h => h[p.id])) {
+                    ask('Remove ' + p.name + ' and all their points?', 'Remove ' + p.name, go);
+                } else go();
+            });
+            row.append(up, name, del);
+            box.append(row);
+        });
+    }
+    function openPlayers() { drawPlayers(); show('p10Players'); $('p10AddName').focus(); }
+    $('p10PlayersBtn').addEventListener('click', openPlayers);
+    $('p10StartBtn').addEventListener('click', openPlayers);
+    $('p10AddForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const box = $('p10AddName');
+        const id = state.nextId++;
+        state.players.push({ id, name: box.value.trim() || 'Player ' + id });
+        box.value = '';
+        save(); drawPlayers(); render();
+        // Keep the keyboard up, so eight names is just type, Enter, type, Enter.
+        box.focus();
+        box.scrollIntoView({ block: 'nearest' });
+    });
+
+    // ---- every hand -----------------------------------------------------
+    function drawHistory() {
+        const t = $('p10Table');
+        t.replaceChildren();
+        const head = el('tr');
+        head.append(el('th', '', 'Hand'), ...state.players.map(p => el('th', '', p.name)));
+        t.append(head);
+        state.hands.forEach((h, i) => {
+            const tr = el('tr');
+            tr.append(el('th', '', i + 1));
+            state.players.forEach(p => {
+                const td = el('td');
+                const b = el('button', '', h[p.id] ? h[p.id].p + (h[p.id].d ? ' ✓' : '') : '–');
+                b.type = 'button';
+                b.setAttribute('aria-label', p.name + ', hand ' + (i + 1) + ': ' + b.textContent);
+                b.addEventListener('click', () => openSheet(p.id, i));
+                td.append(b);
+                tr.append(td);
+            });
+            t.append(tr);
+        });
+        const foot = el('tr', 'p10-sum');
+        foot.append(el('th', '', 'Total'), ...state.players.map(p => el('td', '', sumOf(p.id, state.hands))));
+        t.append(foot);
+    }
+    $('p10HistoryBtn').addEventListener('click', () => { drawHistory(); show('p10History'); });
+    $('p10DropBtn').addEventListener('click', () => {
+        ask('Delete hand ' + state.hands.length + ' for everyone?', 'Delete it', () => {
+            state.hands.pop();
+            save(); render();
+            if (state.hands.length) drawHistory(); else hide('p10History');
+        });
+    });
+
+    $('p10SaveBtn').addEventListener('click', finishHand);
+    $('p10NewBtn').addEventListener('click', () => {
+        ask('Start over with the same players? This erases every score.', 'Start a new game', () => {
+            state.hands = [];
+            state.draft = {};
+            save(); render();
+        });
+    });
+
+    // base.html swallows any second tap within 300ms to stop double-tap zoom,
+    // which would silently lose points when someone taps +5 +5 +5 quickly.
+    $('p10').addEventListener('touchend', e => e.stopPropagation());
+
+    render();
+})();
+</script>
+{% endblock %}

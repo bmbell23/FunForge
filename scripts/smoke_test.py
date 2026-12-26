@@ -1407,6 +1407,99 @@ def run(page, errors):
 
     page.set_viewport_size(original_size)
 
+    # ---- Phase 10 score keeper ----------------------------------------------
+    section("Phase 10 score keeper")
+    go("/games/")
+    page.click(".game-card-p10")
+    page.wait_for_selector("#p10StartBtn")
+    page.evaluate("localStorage.removeItem('funforge_phase10')")
+    go("/games/phase-10/")
+    page.click("#p10StartBtn")
+    names = [f"Player {c}" for c in "ABCDEFGHIJ"] + ["<b>Zed</b>", "A very long name in here"]
+    for n in names:
+        page.keyboard.type(n)
+        page.keyboard.press("Enter")
+    page.locator("#p10Players [data-close]").last.click()
+    rows = page.locator(".p10-row")
+    assert rows.count() == 12, f"{rows.count()} rows for 12 players"
+    assert page.locator(".p10-list b").count() == 0, "a player's name was rendered as HTML"
+    ok("twelve players go in by typing and pressing Enter")
+
+    def total(i):
+        return int(rows.nth(i).locator(".p10-total").inner_text())
+
+    # Quick touches in one go: base.html eats a second tap inside 300ms.
+    rows.nth(0).tap()
+    box = page.locator('[data-add="5"]').bounding_box()
+    for _ in range(4):
+        page.touchscreen.tap(box["x"] + 30, box["y"] + 30)
+    page.locator('[data-add="25"]').tap()
+    assert page.input_value("#p10Points") == "45", \
+        f"four quick +5 taps and a +25 made {page.input_value('#p10Points')}"
+    page.locator("#p10UndoBtn").tap()
+    assert page.input_value("#p10Points") == "20", "Undo did not take back the last card"
+    ok("quick taps all count, and Undo takes back one card")
+
+    page.click("#p10NextBtn")
+    assert page.inner_text("#p10SheetName") == names[1], "Next did not move to the next player"
+    page.click("#p10OutBtn")
+    assert page.inner_text("#p10SheetName") == names[2], "Went out did not move on"
+    page.fill("#p10Points", "120")
+    page.click("#p10DoneBtn")
+    page.go_back()
+    page.wait_for_timeout(200)
+    assert "/games/phase-10/" in page.url and page.locator("#p10Sheet").is_hidden(), \
+        "Back left the score keeper instead of closing the sheet"
+    assert [total(0), total(1), total(2)] == [20, 0, 120], "totals are wrong after one hand"
+    go("/games/phase-10/")
+    assert total(2) == 120, "a reload lost a hand in progress"
+    ok("Next walks the table, Back closes the sheet, and a reload keeps the scores")
+
+    page.click("#p10SaveBtn")
+    assert "Player D" in page.inner_text("#p10AskText"), "unscored players were not named"
+    page.click("#p10AskYes")
+    assert page.inner_text("#p10Title") == "Hand 2", "the hand did not finish"
+    phases = [rows.nth(i).locator(".p10-phase").inner_text().split(":")[0] for i in range(3)]
+    assert phases == ["Phase 1", "Phase 2", "Phase 2"], f"phases after hand 1: {phases}"
+    page.click("#p10HistoryBtn")
+    page.locator("#p10Table td button").nth(0).click()
+    page.fill("#p10Points", "35")
+    page.click("#p10NextBtn")
+    page.locator("#p10History [data-close]").click()
+    assert total(0) == 35, "correcting an old hand did not change the total"
+    ok("finishing a hand moves phases on, and an old hand can be corrected")
+
+    # Hands 2 to 10: B and C both finish Phase 10 on hand 10. B has fewer points.
+    page.evaluate("""() => {
+        const s = JSON.parse(localStorage.getItem('funforge_phase10'));
+        const [, b, c] = s.players;
+        for (let i = 0; i < 9; i++) s.hands.push({ [b.id]: { p: 5, d: true }, [c.id]: { p: 0, d: true } });
+        localStorage.setItem('funforge_phase10', JSON.stringify(s));
+    }""")
+    go("/games/phase-10/")
+    assert "Player B wins with 45 points" in page.inner_text("#p10Winner"), \
+        "wrong winner: " + page.inner_text("#p10Winner")
+    page.click("#p10NewBtn")
+    page.click("#p10AskYes")
+    assert rows.count() == 12 and total(1) == 0 and page.locator("#p10Winner").is_hidden(), \
+        "New game did not keep the players and clear the scores"
+    ok("Phase 10 finished: lowest score wins, and New game keeps the players")
+
+    original_p10 = page.viewport_size
+    for w, h in ((360, 740), (980, 790), (1366, 768)):
+        page.set_viewport_size({"width": w, "height": h})
+        rows.nth(0).click()
+        fit = page.evaluate("""() => {
+            const o = document.getElementById('p10Sheet');
+            return { side: document.documentElement.scrollWidth - innerWidth, tall: o.scrollHeight - o.clientHeight };
+        }""")
+        assert fit["side"] <= 0 and fit["tall"] <= 0, f"score sheet does not fit {w}x{h}: {fit}"
+        page.locator("#p10Sheet [data-close]").click()
+    page.set_viewport_size(original_p10)
+    page.evaluate("localStorage.removeItem('funforge_phase10')")
+    assert not errors, "JS errors in Phase 10: " + "; ".join(errors)
+    ok("the score sheet fits phone and tablet screens without scrolling")
+
     # ---- player card --------------------------------------------------------
     section("Player card")
     page.evaluate("localStorage.setItem('funforge_unlocked','true')")

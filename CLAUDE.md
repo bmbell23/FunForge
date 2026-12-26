@@ -148,6 +148,11 @@ not a retry. Clearing a board deals a slightly bigger one and the last size
 repeats forever. There is **no app-level two-kid turn taking** the way Songs has —
 if a game wants turns or co-op, it builds them itself.
 
+The Phase 10 score keeper (`/games/phase-10/`) is the exception to all of this: a
+table tool for grown-ups, so it does not extend `_shell.html` and it does keep
+scores. Totals and phases are always added up from the saved hands, never stored,
+so an old hand can be corrected. It saves to `localStorage`, per device.
+
 Game boards size their cells in JS, not CSS. Album art is square, and `1fr` grid
 tracks on a phone produced 200x450 cells whose `object-fit: cover` sliced the
 middle out of every cover — the exact part a kid matches on.
