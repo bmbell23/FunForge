@@ -3341,6 +3341,10 @@ body.p10-open { overflow: hidden; }
 }
 /* A short, wide screen: the pad goes in one row so the sheet fits. */
 @media (min-width: 700px) and (max-height: 800px) {
-    .p10-panel { max-width: 760px; }
+    .p10-panel:not(.p10-wide) { max-width: 760px; }
     .p10-pad { grid-template-columns: repeat(4, 1fr); }
+}
+/* On a phone the app name pushed the lock onto a second row. */
+@media (max-width: 600px) {
+    body:has(.p10) .app-title { display: none; }
 }
