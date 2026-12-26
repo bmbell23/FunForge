@@ -45,6 +45,7 @@
                 </div>
                 <button type="button" class="p10-x" data-close aria-label="Close">✖</button>
             </div>
+            <div class="p10-past" id="p10Past" role="group" aria-label="Every hand for this player"></div>
             <div class="p10-zeros">
                 <button type="button" class="p10-btn p10-out" id="p10OutBtn">🎉 Went out<small>0 points, phase done</small></button>
                 <button type="button" class="p10-btn" id="p10ZeroBtn">0 points<small>phase not changed</small></button>
@@ -218,7 +219,6 @@
             const row = el('button', 'p10-row');
             row.type = 'button';
             row.dataset.id = p.id;
-            row.disabled = over;
             if (now) row.classList.add('p10-scored');
 
             const who = el('span', 'p10-who');
@@ -232,7 +232,8 @@
             const total = el('span', 'p10-total', r.total + (now ? now.p : 0));
             total.setAttribute('aria-label', total.textContent + ' points');
             row.append(who, total);
-            row.addEventListener('click', () => openSheet(p.id, state.hands.length));
+            // Once it's over there's no hand to score, so open on the last one played.
+            row.addEventListener('click', () => openSheet(p.id, state.hands.length - (over ? 1 : 0)));
             list.append(row);
         });
 
@@ -298,6 +299,8 @@
         taps = [];
         drawSheet();
         show('p10Sheet');
+        const here = $('p10Past').querySelector('[aria-current]');
+        if (here) here.scrollIntoView({ block: 'nearest', inline: 'center' });
     }
     const entry = () => handOf(cur.hand)[cur.id];
 
@@ -312,7 +315,30 @@
         return null;
     }
 
+    // This player hand by hand: points, the phase they were on, ✓ if they made it.
+    // Tapping one switches the sheet to that hand, to look or to fix it.
+    function drawPast() {
+        const box = $('p10Past');
+        box.hidden = !state.hands.length;
+        const hands = isOver() ? state.hands : [...state.hands, state.draft];
+        const at = box.scrollLeft;
+        box.replaceChildren(...hands.map((h, i) => {
+            const e = h[cur.id];
+            const done = doneIn(cur.id, hands.slice(0, i));
+            const b = el('button');
+            b.type = 'button';
+            b.append(el('small', '', 'Hand ' + (i + 1)), el('b', '', e ? e.p : '–'),
+                el('small', '', done === 10 ? 'Finished' : 'Phase ' + (done + 1) + (e && e.d ? ' ✓' : '')));
+            if (e && e.d) b.classList.add('p10-made');
+            if (i === cur.hand) b.setAttribute('aria-current', 'true');
+            b.addEventListener('click', () => { $('p10Points').blur(); openSheet(cur.id, i); });
+            return b;
+        }));
+        box.scrollLeft = at;
+    }
+
     function drawSheet() {
+        drawPast();
         const e = entry();
         const done = doneIn(cur.id, state.hands.slice(0, cur.hand));
         $('p10SheetName').textContent = state.players.find(p => p.id === cur.id).name;

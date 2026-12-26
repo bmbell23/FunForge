@@ -3398,3 +3398,19 @@ body:has(.p10) .app-title { color: #FBF6E4; }
 .p10-step { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 18px; }
 .p10-step span { min-width: 120px; text-align: center; font-size: 22px; font-weight: bold; color: #0B4F80; }
 .p10-step .p10-x { background: #DCEBF3; color: #0B4F80; font-size: 32px; font-weight: bold; }
+.p10-past { display: flex; flex: none; gap: 8px; overflow-x: auto; }
+.p10-past button {
+    flex: none;
+    min-width: 78px;
+    min-height: 66px;
+    padding: 4px 8px;
+    border: 3px solid transparent;
+    border-radius: 14px;
+    background: #DCEBF3;
+    color: #0B4F80;
+}
+.p10-past button.p10-made { background: #C8E6C9; color: #1B5E20; }
+.p10-past button[aria-current] { border-color: #E3261B; }
+.p10-past b, .p10-past small { display: block; }
+.p10-past b { font-size: 22px; line-height: 1.1; }
+.p10-past small { font-size: 13px; }

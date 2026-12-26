@@ -1513,6 +1513,17 @@ def run(page, errors):
     go("/games/phase-10/")
     assert "Phase 3:" in rows.nth(0).inner_text() and total(0) == 155, \
         "fixing a phase went wrong or changed the points: " + rows.nth(0).inner_text()
+    rows.nth(0).click()
+    past = page.locator("#p10Past button")
+    seen = [" ".join(t.split()) for t in past.all_inner_texts()]
+    assert seen == ["Hand 1 80 Phase 1", "Hand 2 15 Phase 1 ✓", "Hand 3 60 Phase 2 ✓", "Hand 4 – Phase 3"], \
+        f"a player's hand-by-hand history is wrong: {seen}"
+    past.nth(0).click()
+    assert page.input_value("#p10Points") == "80", "tapping a past hand did not open it"
+    page.fill("#p10Points", "75")
+    page.locator("#p10Sheet [data-close]").click()
+    assert total(0) == 150, "fixing a hand from the player's history did not stick"
+    ok("tapping a player shows every hand they've played, and each one can be fixed")
     page.click("#p10NewBtn")
     page.click("#p10AskYes")
     ok("a player's phase can be set with - and +, and their points don't move")
@@ -1577,6 +1588,7 @@ def run(page, errors):
     ok("a game link asks, loads the scores, and a broken one changes nothing")
 
     original_p10 = page.viewport_size
+    assert page.locator(".p10-title").inner_text() == "Hand 3", "the fit check needs a game with history"
     for w, h in ((360, 740), (980, 790), (1366, 768)):
         page.set_viewport_size({"width": w, "height": h})
         rows.nth(0).click()
