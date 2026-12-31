@@ -1700,6 +1700,80 @@ def run(page, errors):
     assert "gradient" in tile_bg, f"home tiles are unstyled (background-image: {tile_bg})"
     ok("home tiles are actually styled by the served stylesheet")
 
+    # ---- videos -------------------------------------------------------------
+    section("Videos")
+    go("/videos/")
+    page.evaluate("['funforge_unlocked','funforge_video_turn','funforge_video_spots']"
+                  ".forEach(k => localStorage.removeItem(k))")
+    go("/videos/")
+    assert page.locator(".vid-tile").count() > 0, "no videos on the shelf"
+    assert "Weston" in page.locator("#vidTurn").inner_text(), "Weston does not go first"
+    assert page.evaluate("document.querySelector('.vid-poster img').naturalWidth") > 0, "poster did not load"
+    ok("videos show as picture tiles, with a kid's turn on top")
+
+    vid = page.locator(".vid-tile").first.get_attribute("data-id")
+    r = page.request.get(f"{BASE}/videos/stream/{vid}", headers={"Range": "bytes=100-199"})
+    assert r.status == 206 and len(r.body()) == 100, f"no range support: {r.status}"
+    ok("the stream answers range requests, so seeking works")
+
+    playing = "() => { const v = document.getElementById('vidEl'); return !v.paused && v.currentTime > 0.3; }"
+
+    def pin():
+        page.wait_for_selector("#pinOverlay")
+        for digit in "1234":
+            page.click(f'.pin-key[data-digit="{digit}"]')
+        page.wait_for_timeout(300)
+
+    page.evaluate("window.__bridgeCalls = []")
+    page.locator(".vid-tile").first.click()
+    page.wait_for_function(playing, timeout=20000)
+    calls = page.evaluate("window.__bridgeCalls")
+    assert ["screen", True] in calls, "the screen was not kept awake"
+    assert not any(c[0] == "start" for c in calls), "a video started the background media service"
+    ok("one tap plays the video and keeps the screen awake")
+
+    page.go_back()
+    page.wait_for_timeout(400)
+    assert page.url.endswith("/videos/") and page.evaluate(playing), "Back got out of the video"
+    page.locator("#vidPlayer").click(position={"x": 100, "y": 200})
+    page.click("#vidExit")
+    page.wait_for_selector("#pinOverlay")
+    page.click('.pin-key[data-action="cancel"]')
+    assert page.locator("#vidPlayer").is_visible(), "a kid stopped the video without the PIN"
+    ok("Back and the stop button don't let a kid out")
+
+    page.locator("#vidPlayer").click(position={"x": 100, "y": 200})
+    page.click("#vidToggle")
+    pin()
+    assert page.evaluate("document.getElementById('vidEl').paused"), "the PIN did not pause"
+    page.evaluate("document.getElementById('vidEl').currentTime = 100")
+    page.locator("#vidPlayer").click(position={"x": 100, "y": 200})
+    page.wait_for_function(playing, timeout=20000)
+    page.wait_for_timeout(4600)
+    assert not page.evaluate("KidLock.isUnlocked()"), "pausing with the PIN left the app unlocked"
+    ok("a grown-up can pause, anyone can press play, and it locks itself again")
+
+    page.locator("#vidPlayer").click(position={"x": 100, "y": 200})
+    page.click("#vidExit")
+    pin()
+    assert not page.locator("#vidPlayer").is_visible(), "the PIN did not stop the video"
+    assert not page.evaluate("KidLock.isUnlocked()"), "stopping a video left the app unlocked"
+    page.wait_for_timeout(2700)
+    assert "Rowan" in page.locator("#vidTurn").inner_text(), "the turn did not move on"
+    assert page.locator(".vid-seen").first.is_visible(), "no progress shown on the tile"
+    go("/videos/")
+    page.locator(".vid-tile").first.click()
+    page.wait_for_function(playing, timeout=20000)
+    assert page.evaluate("document.getElementById('vidEl').currentTime") >= 100, "did not resume"
+    ok("stopping moves the turn on, and the video picks up where it stopped")
+
+    page.evaluate("(() => { const v = document.getElementById('vidEl'); v.currentTime = v.duration - 1; })()")
+    page.wait_for_selector("#vidPlayer", state="hidden", timeout=20000)
+    page.wait_for_timeout(2700)
+    assert "Weston" in page.locator("#vidTurn").inner_text(), "the turn did not come back round"
+    assert not page.locator(".vid-seen").first.is_visible(), "a finished video still shows progress"
+    ok("a finished video closes itself and it's the other kid's turn")
+
     # ---- layout -------------------------------------------------------------
     section("Layout")
     for path in ["/", "/music/", "/podcasts/", "/videos/", "/music/albums/1", "/podcasts/shows/1"]:
