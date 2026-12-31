@@ -19,6 +19,7 @@ from .routes import music, admin
 from .routes import podcasts, videos, games
 from .services.scanner import MusicScanner
 from .services.podcast_scanner import PodcastScanner
+from .services.video_scanner import VideoScanner
 
 # Configure logging
 logging.basicConfig(
@@ -31,9 +32,27 @@ logger = logging.getLogger(__name__)
 background_tasks = set()
 
 
-async def periodic_scan():
-    """Background task to scan music and podcast libraries every 10 minutes."""
+def scan_videos():
+    """Sync the video library. Blocking: ffmpeg draws the posters, so use a thread."""
     from .database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        VideoScanner(db).scan_library()
+    except Exception as e:
+        logger.error(f"Error during video scan: {e}")
+    finally:
+        db.close()
+
+
+async def periodic_scan():
+    """Background task to scan the music, podcast and video libraries every 10 minutes."""
+    from .database import SessionLocal
+
+    # Videos scan here rather than before startup finishes: the first run draws
+    # a poster per video, and the app shouldn't be down while it does.
+    if settings.scan_on_startup:
+        await asyncio.to_thread(scan_videos)
 
     while True:
         try:
@@ -50,6 +69,7 @@ async def periodic_scan():
                 logger.error(f"Error during periodic scan: {e}")
             finally:
                 db.close()
+            await asyncio.to_thread(scan_videos)
         except asyncio.CancelledError:
             logger.info("Periodic scan task cancelled")
             break

@@ -157,6 +157,21 @@ Game boards size their cells in JS, not CSS. Album art is square, and `1fr` grid
 tracks on a phone produced 200x450 cells whose `object-fit: cover` sliced the
 middle out of every cover — the exact part a kid matches on.
 
+### Videos
+
+`services/video_scanner.py` syncs `/videos` (`/mnt/boston/media/kid-media/videos`,
+read-only) into the `videos` table and draws a poster per file with ffmpeg. It runs
+in a worker thread, at startup and every 10 minutes. Nothing transcodes: only
+mp4/m4v/webm are picked up.
+
+`static/js/funforge-videos.js` plays a video in an overlay on the same page, with
+the games' bargain: one tap starts it, and leaving, pausing or skipping costs the
+PIN. Starting a paused video is free, since it isn't a way out. If the app was
+locked when the video began, it re-locks once the controls fade, so a grown-up's
+pause doesn't leave the exit open. One video is one turn, as in Stories. The saved
+spot and whose turn it is live in `localStorage`, per device. The player never
+calls the bridge's `mediaStart`: video must stop when the screen goes off.
+
 ### Family photos (Immich)
 
 Match the Family is the same game as Match the Covers with a different picture

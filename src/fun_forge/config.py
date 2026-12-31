@@ -21,7 +21,10 @@ class Settings(BaseSettings):
     # Media Settings
     music_dir: str = "/music"
     podcast_dir: str = "/podcasts"
+    video_dir: str = "/videos"
     allowed_audio_extensions: str = "mp3,flac,m4a,aac,ogg,wav,wma"
+    # Only what a browser can play; nothing here transcodes.
+    allowed_video_extensions: str = "mp4,m4v,webm"
 
     # Parent lock. Client-side by design — it keeps a toddler out of the delete
     # buttons, it is not an authentication boundary. Override with PARENT_PIN.

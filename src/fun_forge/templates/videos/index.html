@@ -5,32 +5,43 @@
 {% endblock %}
 
 {% block content %}
-<div class="dashboard">
-    <h2 class="page-title">Videos</h2>
+<div class="vid-page" id="vidPage">
+    <div class="vid-turn" id="vidTurn"></div>
 
-    <div class="stats-grid" style="margin-bottom: 28px;">
-        <div class="stat-card videos-card">
-            <div class="stat-icon">🎬</div>
-            <div class="stat-number">1</div>
-            <div class="stat-label">Kid Turn Per Video</div>
-        </div>
-
-        <div class="stat-card videos-card">
-            <div class="stat-icon">🔒</div>
-            <div class="stat-number">On</div>
-            <div class="stat-label">Playback Lock</div>
-        </div>
-
-        <div class="stat-card videos-card">
-            <div class="stat-icon">🔁</div>
-            <div class="stat-number">2</div>
-            <div class="stat-label">Kids Taking Turns</div>
-        </div>
+    {% if videos %}
+    <div class="vid-grid">
+        {% for video in videos %}
+        <button class="vid-tile" type="button" data-id="{{ video.id }}" data-duration="{{ video.duration or 0 }}">
+            <span class="vid-poster">
+                {% if video.poster_path %}<img src="{{ video.poster_path }}" alt="" loading="lazy">{% else %}🎬{% endif %}
+                <span class="vid-seen" hidden><span></span></span>
+            </span>
+            <span class="vid-title">{{ video.title }}</span>
+        </button>
+        {% endfor %}
     </div>
+    {% else %}
+    <div class="empty-state">
+        <p class="empty-message">No videos yet!</p>
+    </div>
+    {% endif %}
+</div>
 
-    <div class="empty-state" style="background:#ffffffcc; border-radius:20px;">
-        <p class="empty-message">Video library screen is ready.</p>
-        <p style="font-size:22px;color:#555;">Next step is wiring your actual video files and player flow, just like podcasts.</p>
+<div class="vid-player" id="vidPlayer" hidden>
+    <video id="vidEl" playsinline preload="auto" disablepictureinpicture></video>
+    <div class="vid-big" id="vidBig" hidden>▶️</div>
+    <div class="game-nudge" id="vidNudge">Ask a grown-up 🔒</div>
+    <div class="vid-bar" id="vidBar">
+        <button type="button" id="vidBack" aria-label="Back 10 seconds">⏪</button>
+        <button type="button" id="vidToggle" aria-label="Play or pause">⏸️</button>
+        <button type="button" id="vidFwd" aria-label="Forward 10 seconds">⏩</button>
+        <input type="range" id="vidSeek" min="0" max="1000" value="0" aria-label="Position">
+        <span id="vidTime">0:00</span>
+        <button type="button" id="vidExit" aria-label="Stop the video">✖</button>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ static_url('js/funforge-videos.js') }}"></script>
 {% endblock %}

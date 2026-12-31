@@ -198,7 +198,7 @@ Edit environment variables in `docker-compose.yml`:
 
 ## Future Features (Not in MVP)
 
-- **Movies & Shows**: Video playback with parental time limits
+- **Video time limits**: parental limits on watching
 - **Parental Controls**: Password-protected settings
 - **Calendar Integration**: Skylight-style family calendar
 - **Screensaver Mode**: Display artwork when idle

@@ -19,11 +19,14 @@ services:
       - /mnt/boston/media/kid-media/music:/music:rw
       # Mount kid media podcast library
       - /mnt/boston/media/kid-media/podcasts:/podcasts:rw
+      # Videos are only ever read
+      - /mnt/boston/media/kid-media/videos:/videos:ro
     environment:
       - PYTHONPATH=/app/src
       - DATABASE_URL=sqlite:///./data/fun_forge.db
       - MUSIC_DIR=/music
       - PODCAST_DIR=/podcasts
+      - VIDEO_DIR=/videos
       - HOST=0.0.0.0
       - PORT=8006
     restart: unless-stopped
